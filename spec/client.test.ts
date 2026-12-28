@@ -348,6 +348,24 @@ it("records with explicit consent and previews commands before commit", async ()
   await v.mic?.onstop?.(new Event("stop"));
   v.close();
   expect(v.recording()).toBe(false);
+  const stop = vi.fn();
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getUserMedia: async () => ({ getTracks: () => [{ stop }] }) },
+  });
+  s.modal.set("voice");
+  const late = v.listen();
+  v.suspend();
+  await late;
+  expect(stop).toHaveBeenCalledOnce();
+  expect(s.modal()).toBe("");
+  expect(v.recording()).toBe(false);
+  vi.useFakeTimers();
+  await v.listen();
+  vi.advanceTimersByTime(60000);
+  expect(v.mic?.onstop).toBeNull();
+  expect(v.recording()).toBe(false);
+  vi.useRealTimers();
 });
 
 it("reports queue conflicts and storage failures without losing retries", async () => {

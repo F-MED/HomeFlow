@@ -1,4 +1,4 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, HostListener, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Icon } from "./shared";
 import { request, Store } from "./store";
@@ -28,7 +28,18 @@ export class Voice {
   draft = signal<Draft | null>(null);
   speech?: Speech;
   mic?: MediaRecorder;
+  private session = 0;
+  private timeout = 0;
+  @HostListener("window:pagehide")
+  @HostListener("document:visibilitychange")
+  suspend() {
+    this.mute();
+    this.text.set("");
+    this.draft.set(null);
+    if (this.s.login || this.s.modal() === "voice") this.s.go("home");
+  }
   close() {
+    this.session++;
     if (this.mic && this.recording()) {
       this.mic.onstop = null;
       this.stop();
@@ -36,9 +47,10 @@ export class Voice {
     this.s.close();
     this.text.set("");
     this.draft.set(null);
-    if (!this.wake()) this.speech?.abort();
+    if (!this.wake()) this.mute();
   }
   stop() {
+    clearTimeout(this.timeout);
     this.mic?.stream.getTracks().forEach((t) => {
       t.stop();
     });
@@ -50,16 +62,23 @@ export class Voice {
       this.browser(false);
       return;
     }
+    this.mute();
+    const current = this.session;
+    let stream: MediaStream | undefined;
     try {
-      this.mic = new MediaRecorder(await navigator.mediaDevices.getUserMedia({ audio: true }));
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (current !== this.session) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
+      this.mic = new MediaRecorder(stream);
       const parts: Blob[] = [];
       this.mic.ondataavailable = (e) => parts.push(e.data);
       this.mic.onstop = async () => {
         this.busy.set(true);
         try {
-          this.text.set(
-            (await request<{ text: string }>("voice", new Blob(parts, { type: parts[0].type }))).text,
-          );
+          const result = await request<{ text: string }>("voice", new Blob(parts, { type: parts[0].type }));
+          if (current === this.session) this.text.set(result.text);
         } catch (e) {
           this.s.report(e);
         } finally {
@@ -67,8 +86,10 @@ export class Voice {
         }
       };
       this.mic.start();
+      this.timeout = window.setTimeout(() => this.mute(), 60000);
       this.recording.set(true);
     } catch {
+      for (const track of stream?.getTracks() ?? []) track.stop();
       this.s.report("microphone");
     }
   }
@@ -87,6 +108,7 @@ export class Voice {
     this.wake.set(handsFree);
     this.recording.set(!handsFree);
     speech.onresult = (e) => {
+      if (speech !== this.speech) return;
       const words = e.results[0][0].transcript.trim();
       const trigger = this.s.h.settings.wake;
       if (handsFree && !words.toLowerCase().startsWith(trigger.toLowerCase())) return;
@@ -107,6 +129,11 @@ export class Voice {
     speech.start();
   }
   mute() {
+    this.session++;
+    if (this.mic && this.recording()) {
+      this.mic.onstop = null;
+      this.stop();
+    }
     this.wake.set(false);
     this.recording.set(false);
     const s = this.speech;

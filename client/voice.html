@@ -1,5 +1,5 @@
 @if (wake() || recording()) {
-  <button class="listen btn" (click)="stop(); mute()"><ic name="MicOff" />{{ t("Silenciar") }}</button>
+  <button class="listen btn" (click)="mute()"><ic name="MicOff" />{{ t("Silenciar") }}</button>
 }
 @if (s.modal() === "voice") {
   <div class="overlay">
@@ -10,7 +10,7 @@
       <h2>{{ t("Adicionar por voz") }}</h2>
       <div class="flex actions">
         @if (recording()) {
-          <button class="btn voice" (click)="stop(); mute()">{{ t("Parar") }}</button>
+          <button class="btn voice" (click)="speech ? mute() : stop()">{{ t("Parar") }}</button>
         } @else {
           <button class="btn voice" (click)="listen()"><ic name="Mic" />{{ t("Falar") }}</button>
           <button class="btn" (click)="wake() ? mute() : browser(true)">
