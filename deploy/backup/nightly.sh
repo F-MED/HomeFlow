@@ -6,7 +6,7 @@ if [ ! -f "$RESTIC_REPOSITORY/config" ]; then restic init; fi
 archive() {
     cd /scratch
     pg_dump -h db -U homeflow -Fc -f household.dump homeflow || return 1
-    restic backup --host homeflow household.dump || return 1
+    restic backup --host homeflow /scratch/household.dump || return 1
     rm -f household.dump
     date -u +%FT%TZ > /status/local
     restic forget --keep-daily 14 --keep-weekly 8 --prune
