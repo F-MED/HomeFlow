@@ -29,8 +29,8 @@ public sealed class Household
     public List<Equipment> Equipment { get; init; } = [];
     public List<Prize> Prizes { get; init; } = [];
     public Ledger Ledger { get; init; } = new();
-    public Dictionary<string,string> Pins { get; init; } = [];
-    public Dictionary<string,string> Messages { get; init; } = [];
+    public Dictionary<string, string> Pins { get; init; } = [];
+    public Dictionary<string, string> Messages { get; init; } = [];
     public List<Guid> Applied { get; init; } = [];
     public int Earned => Tasks.Where(t => t.Status == "done").Sum(t => t.Xp);
     public int Balance => Earned - Prizes.Sum(p => p.Cost);
@@ -41,19 +41,19 @@ public sealed class Household
         Rule.Require(TimeZoneInfo.TryFindSystemTimeZoneById(p.Zone, out _));
         Rule.Require(p.Approval || Tasks.All(t => t.Status != "review"), "pending");
         Rule.Require(p.Logo is "House" or "Heart" or "Star");
-        Settings = p with { Name = Rule.Text(p.Name,30), Reward = Rule.Text(p.Reward,60), Wake = Rule.Text(p.Wake,30), Nickname = Rule.Text(p.Nickname,30) };
+        Settings = p with { Name = Rule.Text(p.Name, 30), Reward = Rule.Text(p.Reward, 60), Wake = Rule.Text(p.Wake, 30), Nickname = Rule.Text(p.Nickname, 30) };
     }
     public void SaveMember(Member m)
     {
-        var name=Rule.Text(m.Name,32);
+        var name = Rule.Text(m.Name, 32);
         Rule.Require(m.Locale is "en" or "pt-BR");
-        var index=People.FindIndex(x=>x.Name==name);
-        if(index<0) People.Add(m with {Name=name});
-        else People[index]=m;
+        var index = People.FindIndex(x => x.Name == name);
+        if (index < 0) People.Add(m with { Name = name });
+        else People[index] = m;
     }
     public void Redeem(DateTimeOffset at)
     {
         Rule.Require(Balance >= Settings.Goal, "points");
-        Prizes.Add(new(Guid.NewGuid(),Settings.Reward,Settings.Goal,at));
+        Prizes.Add(new(Guid.NewGuid(), Settings.Reward, Settings.Goal, at));
     }
 }
