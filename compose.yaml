@@ -1,0 +1,95 @@
+name: homeflow
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: homeflow
+      POSTGRES_USER: homeflow
+      POSTGRES_PASSWORD: &password "${DB_PASSWORD:?Use a random hex password}"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "homeflow"]
+      interval: 3s
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Use a random hex password}", "--appendonly", "yes"]
+    volumes:
+      - cache:/data
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      DATABASE: "Host=db;Database=homeflow;Username=homeflow;Password=${DB_PASSWORD}"
+      REDIS: "redis:6379,password=${REDIS_PASSWORD},abortConnect=false"
+      OWNER_PIN: "${OWNER_PIN:?Use 6 to 16 digits}"
+      PAIR_KEY: "${PAIR_KEY:?Use at least 24 random characters}"
+      HOME_ID: "${HOME_ID:?Set a permanent household UUID}"
+      WA_PHONE: "${WA_PHONE:-}"
+      WA_GROUP: "${WA_GROUP:-}"
+      WA_MEMBERS: "${WA_MEMBERS:-}"
+      WA_SECRET: "${WA_SECRET:-}"
+      WA_VERIFY: "${WA_VERIFY:-}"
+      WA_TOKEN: "${WA_TOKEN:-}"
+      WA_VISION: "${WA_VISION:-false}"
+      GRAPH_VERSION: "${GRAPH_VERSION:-v24.0}"
+      REMIND_TO: "${REMIND_TO:-}"
+      HA_URL: "${HA_URL:-}"
+      HA_TOKEN: "${HA_TOKEN:-}"
+      DEVICES: "${DEVICES:-[]}"
+      SPEECH_URL: "${SPEECH_URL:-}"
+      SPEECH_TOKEN: "${SPEECH_TOKEN:-}"
+      SPEECH_MODEL: "${SPEECH_MODEL:-}"
+      LANGUAGE_URL: "${LANGUAGE_URL:-}"
+      LANGUAGE_TOKEN: "${LANGUAGE_TOKEN:-}"
+      LANGUAGE_MODEL: "${LANGUAGE_MODEL:-}"
+      VISION_URL: "${VISION_URL:-}"
+      VISION_TOKEN: "${VISION_TOKEN:-}"
+      VISION_MODEL: "${VISION_MODEL:-}"
+    volumes:
+      - status:/status:ro
+    ports:
+      - "127.0.0.1:5080:8080"
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      HOME_HOST: "${HOME_HOST:-homeflow.home.arpa}"
+    ports:
+      - "${LAN_IP:-127.0.0.1}:8443:443"
+      - "127.0.0.1:5081:8081"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+  backups:
+    profiles: ["backup"]
+    build: ./deploy/backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: *password
+      RESTIC_PASSWORD: "${BACKUP_KEY:-}"
+      DRIVE_REMOTE: "${DRIVE_REMOTE:-}"
+      RCLONE_CONFIG: /config/rclone.conf
+    volumes:
+      - "${BACKUP_PATH:-./data/backups}:/backup"
+      - "${RCLONE_PATH:-./data/config}:/config"
+      - status:/status
+    tmpfs: ["/scratch"]
+volumes:
+  postgres:
+  cache:
+  certificates:
+  status:

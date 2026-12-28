@@ -1,0 +1,13 @@
+*
+!client/
+!tools/
+!src/
+!package*.json
+!tsconfig.json
+!Directory.Build.props
+**/bin/
+**/obj/
+**/wwwroot/
+**/appsettings*.json
+**/.env*
+**/*.user

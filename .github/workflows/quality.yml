@@ -1,0 +1,94 @@
+name: Quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "19 7 * * 1"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: homeflow
+          POSTGRES_PASSWORD: ephemeral
+          POSTGRES_DB: homeflow
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U homeflow" --health-interval 4s --health-timeout 3s --health-retries 15
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - run: dotnet restore HomeFlow.slnx --locked-mode
+      - run: dotnet format whitespace HomeFlow.slnx --no-restore --verify-no-changes
+      - name: Domain, architecture, API and adapter tests
+        env:
+          TEST_DB: Host=127.0.0.1;Database=homeflow;Username=homeflow;Password=ephemeral
+        run: dotnet test tests --no-restore --settings tests/coverage.runsettings --collect:"XPlat Code Coverage" --results-directory TestResults
+      - run: python3 tools/coverage.py | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: tests-and-coverage
+          path: |
+            coverage
+            TestResults
+            test-results
+          retention-days: 14
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create disposable settings
+        run: |
+          for variable in DB_PASSWORD REDIS_PASSWORD PAIR_KEY BACKUP_KEY; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            echo "$variable=$value" >> "$GITHUB_ENV"
+          done
+          echo "HOME_ID=$(cat /proc/sys/kernel/random/uuid)" >> "$GITHUB_ENV"
+          echo "OWNER_PIN=481593" >> "$GITHUB_ENV"
+          echo "COMPOSE_PROFILES=backup" >> "$GITHUB_ENV"
+      - run: docker compose up --build -d db redis app gateway
+      - run: python3 tools/compose_test.py
+      - name: Restore a real encrypted snapshot in isolation
+        run: |
+          docker compose up --build -d backups
+          for i in {1..40}; do
+            docker compose exec -T backups test -s /status/local && break
+            sleep 3
+          done
+          docker compose exec -T backups test -s /status/local
+          docker compose exec -T db createdb -U homeflow recovery
+          docker compose exec -T backups restic -r /backup/repo dump latest /scratch/household.dump | docker compose exec -T db pg_restore -U homeflow -d recovery --exit-on-error
+          docker compose exec -T db psql -U homeflow -d recovery -Atc "select state::text from homes" | grep -F "Test restore"
+        shell: bash
+      - if: failure()
+        run: docker compose logs --tail 70 app gateway backups
+      - if: always()
+        run: docker compose down -v

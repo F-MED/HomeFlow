@@ -1,0 +1,18 @@
+{$HOME_HOST}:443 {
+    tls internal
+    @secret path /webhooks/*
+    respond @secret 404
+    reverse_proxy app:8080
+}
+:8081 {
+    @hook {
+        path /webhooks/whatsapp
+        method GET POST
+    }
+    handle @hook {
+        reverse_proxy app:8080
+    }
+    handle {
+        respond 404
+    }
+}
