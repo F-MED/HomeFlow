@@ -1,0 +1,16 @@
+{
+  "files": {
+    "includes": [
+      "client/**/*.ts",
+      "e2e/**/*.ts",
+      "spec/**/*.ts",
+      "tools/**/*.mjs",
+      "*.ts",
+      "*.json",
+      "!!package-lock.json",
+      "!!node_modules"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 110 },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } }
+}

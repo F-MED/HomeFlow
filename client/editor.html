@@ -1,0 +1,150 @@
+@if (action === "devices") {
+  <h2>{{ t("Dispositivos") }}</h2>
+  @for (d of devices(); track d.index) {
+    <button class="panel flex" [disabled]="!d.allowControl" (click)="toggle(d)">
+      {{ d.label }} · {{ d.provider }} · {{ d.state }}
+    </button>
+  }
+} @else if (task; as x) {
+  <h2>{{ x.title }}</h2>
+  <p>{{ x.room }} · {{ s.date(x.due, true) }} · {{ x.xp }} XP</p>
+  @if (x.notes) {
+    <p>{{ x.notes }}</p>
+  }
+  @if (x.photo) {
+    <img class="attachment" [src]="'/api/photo/' + x.photo" [alt]="x.title" />
+  }
+  @if (!x.closed && x.status !== "review") {
+    <label
+      >{{ t("Pessoa")
+      }}<select [(ngModel)]="owner">
+        <option value="">{{ t("Livre") }}</option>
+        @for (p of s.h.people; track p.name) {
+          <option>{{ p.name }}</option>
+        }
+      </select></label
+    >
+    <label>{{ t("Motivo do bloqueio") }}<input [(ngModel)]="blocked" /></label>
+    @for (c of x.checklist; track $index; let k = $index) {
+      <label class="flex"
+        ><input type="checkbox" [checked]="checked.includes(k)" (change)="check(k)" />{{ c }}</label
+      >
+    }
+    <button class="btn" (click)="update(x)">{{ t("Salvar alterações") }}</button>
+  }
+  <div class="flex actions">
+    @if (x.closed) {
+      <button class="btn" (click)="move(x, 'todo')">{{ t("Reabrir") }}</button>
+    } @else if (x.status === "review" && !s.login) {
+      <p>{{ t("Aguardando revisão") }}</p>
+    } @else {
+      @if (x.status !== "todo") {
+        <button class="btn" (click)="move(x, 'todo')">{{ t("A fazer") }}</button>
+      }
+      @if (x.status === "todo") {
+        <button class="btn" (click)="move(x, 'doing')">{{ t("Iniciar") }}</button>
+      }
+      @if (x.every) {
+        <button class="btn" (click)="move(x, 'skip')">{{ t("Pular") }}</button>
+      }
+      <button class="btn voice" [disabled]="busy()" (click)="move(x, 'done')">{{ t("Concluir") }}</button>
+    }
+  </div>
+} @else {
+  <h2>{{ t(action === "task" ? "Nova tarefa" : action === "item" ? "Produto" : "Equipamento") }}</h2>
+  <form (submit)="$event.preventDefault(); submit()">
+    <label>{{ t("Nome") }}<input [(ngModel)]="title" name="title" required maxlength="100" /></label>
+    @if (action === "item") {
+      <div class="fields">
+        <label
+          >{{ t("Quantidade")
+          }}<input type="number" min=".01" step=".01" required name="q" [(ngModel)]="quantity" /></label
+        ><label>{{ t("Unidade") }}<input name="unit" required [(ngModel)]="unit" /></label>
+        <label>{{ t("Marca") }}<input name="brand" [(ngModel)]="brand" /></label
+        ><label>{{ t("Categoria") }}<input name="category" [(ngModel)]="category" required /></label>
+      </div>
+      <label
+        >{{ t("Preço unitário") }}<input name="price" type="number" min="0" step=".01" [(ngModel)]="price"
+      /></label>
+    } @else {
+      @if (action === "equipment") {
+        <label>{{ t("Serviço") }}<input name="service" required [(ngModel)]="service" /></label>
+        <label>{{ t("Modelo") }}<input name="model" [(ngModel)]="model" /></label>
+      } @else {
+        <div class="fields">
+          <label
+            >{{ t("Pessoa")
+            }}<select name="owner" [(ngModel)]="owner">
+              <option value="">{{ t("Livre") }}</option>
+              @for (p of s.h.people; track p.name) {
+                <option>{{ p.name }}</option>
+              }
+            </select></label
+          >
+          <label>{{ t("Cômodo") }}<input name="room" required [(ngModel)]="room" /></label>
+          <label
+            >{{ t("Prioridade")
+            }}<select name="priority" [(ngModel)]="priority">
+              <option value="normal">Normal</option>
+              <option value="high">{{ t("Alta") }}</option>
+            </select></label
+          >
+          <label
+            >XP<select name="xp" [(ngModel)]="xp">
+              @for (n of [5, 10, 20]; track n) {
+                <option [ngValue]="n">{{ n }}</option>
+              }
+            </select></label
+          >
+        </div>
+        <label
+          >{{ t("Início opcional") }}<input name="start" type="datetime-local" [(ngModel)]="start"
+        /></label>
+      }
+      <label>{{ t("Prazo") }}<input name="due" required type="datetime-local" [(ngModel)]="due" /></label>
+      <div class="fields">
+        <label
+          >{{ t("Intervalo em dias")
+          }}<input
+            type="number"
+            name="every"
+            [min]="action === 'task' ? 0 : 1"
+            max="3650"
+            required
+            [(ngModel)]="every"
+        /></label>
+        <label
+          >{{ t("Repetir")
+          }}<select name="cycle" [(ngModel)]="cycle">
+            <option value="fixed">{{ t("Data fixa") }}</option>
+            <option value="after">{{ t("Após conclusão") }}</option>
+          </select></label
+        >
+      </div>
+      @if (action === "task") {
+        @if (s.h.settings.rotation && every) {
+          <label
+            >{{ t("Rodízio")
+            }}<select multiple name="rotation" [(ngModel)]="rotation">
+              @for (p of s.h.people; track p.name) {
+                <option>{{ p.name }}</option>
+              }
+            </select></label
+          >
+        }
+        <label
+          >{{ t("Checklist por linha") }}<textarea name="checklist" [(ngModel)]="checklist"></textarea>
+        </label>
+        <label
+          >{{ t("Foto") }} · 3 MB<input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            #picture
+            (change)="file = picture.files?.[0]"
+        /></label>
+      }
+      <label>{{ t("Instruções") }}<textarea name="notes" [(ngModel)]="notes"></textarea></label>
+    }
+    <button class="btn voice" [disabled]="busy()"><ic name="Check" />{{ t("Salvar") }}</button>
+  </form>
+}

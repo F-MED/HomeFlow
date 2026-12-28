@@ -1,0 +1,117 @@
+@if (book(); as b) {
+  <div class="topline flex">
+    <h1>{{ t("Finanças") }}</h1>
+    <input type="month" [ngModel]="month()" (ngModelChange)="month.set($event)" />
+    <div class="sp"></div>
+    <button class="btn" (click)="s.go('settings')">{{ t("Configurações") }}</button><button
+      class="btn"
+      (click)="s.go('home')"
+    >
+      {{ t("Bloquear") }}
+    </button>
+  </div>
+  <div class="gridcards">
+    <section class="panel">
+      <h2>{{ t("Saldos") }}</h2>
+      @for (a of b.accounts; track a) {
+        <p>{{ a }} · {{ money(report().balances[a]) }}</p>
+      }
+      <label>{{ t("Nova conta") }}<input [(ngModel)]="newAccount" /></label
+      ><button class="btn" (click)="save('account', { name: newAccount })">{{ t("Criar conta") }}</button>
+      <h3>{{ t("Resumo mensal") }}</h3>
+      <p>{{ t("Entradas") }} · {{ money(report().income) }}</p>
+      <p>{{ t("Saídas") }} · {{ money(report().expense) }}</p>
+      @for (x of report().shares | keyvalue; track x.key) {
+        <p>{{ x.key }} · {{ money(x.value) }}</p>
+      }
+      <h3>{{ t("Orçamentos") }}</h3>
+      @for (x of b.budgets | keyvalue; track x.key) {
+        <p [class.hot]="report().spent[x.key] > x.value * 100">
+          {{ x.key }} · {{ money(report().spent[x.key] || 0) }} / {{ money(x.value * 100) }}
+        </p>
+      }
+      <label>{{ t("Categoria") }}<input [(ngModel)]="category" /></label
+      ><label>{{ t("Limite mensal") }}<input type="number" [(ngModel)]="limit" /></label>
+      <button class="btn" (click)="save('budget', { name: category, amount: limit })">
+        {{ t("Definir limite") }}
+      </button>
+    </section>
+    @if (b.accounts.length) {
+      <section class="panel">
+        <h2>{{ t("Novo lançamento") }}</h2>
+        <label
+          >{{ t("Conta")
+          }}<select [(ngModel)]="row.account">
+            @for (a of b.accounts; track a) {
+              <option>{{ a }}</option>
+            }
+          </select></label
+        >
+        <label
+          >{{ t("Tipo")
+          }}<select [(ngModel)]="row.kind">
+            @for (k of ["expense", "income", "transfer", "bill", "installments"]; track k) {
+              <option [value]="k">{{ t(k) }}</option>
+            }
+          </select></label
+        >
+        @if (row.kind === "transfer") {
+          <label
+            >{{ t("Destino")
+            }}<select [(ngModel)]="row.to">
+              @for (a of b.accounts; track a) {
+                <option>{{ a }}</option>
+              }
+            </select></label
+          >
+        }
+        @if (row.kind === "bill" || row.kind === "installments") {
+          <label>{{ t("Meses") }}<input type="number" [(ngModel)]="row.months" /></label>
+        }
+        <label>{{ t("Descrição") }}<input [(ngModel)]="row.label" /></label>
+        <label>{{ t("Categoria") }}<input [(ngModel)]="row.category" /></label>
+        <label>{{ t("Valor") }}<input type="number" [(ngModel)]="row.amount" /></label>
+        <label>{{ t("Data") }}<input type="date" [(ngModel)]="row.date" /></label>
+        <label
+          >{{ t("Dividir entre")
+          }}<select multiple [(ngModel)]="row.split">
+            @for (p of s.h.people; track p.name) {
+              <option>{{ p.name }}</option>
+            }
+          </select></label
+        >
+        <label class="flex"><input type="checkbox" [(ngModel)]="row.paid" />{{ t("Pago") }}</label>
+        <button class="btn voice" (click)="save('entry', row)">{{ t("Registrar") }}</button>
+        <details>
+          <summary>CSV · {{ row.account }}</summary>
+          <textarea
+            [(ngModel)]="lines"
+            (ngModelChange)="preview = []"
+            placeholder="2026-10-04;Mercado;-10.35;Casa"
+          ></textarea
+          ><button class="btn" (click)="parse()">{{ t("Revisar") }}</button>
+          @for (x of preview; track $index) {
+            <p>{{ x.date }} · {{ x.label }} · {{ x.kind }} {{ x.amount }}</p>
+          }
+          @if (preview.length) {
+            <button class="btn" (click)="save('import', preview)">{{ t("Importar") }}</button>
+          }
+        </details>
+      </section>
+    }
+    <section class="panel">
+      <h2>{{ t("Lançamentos") }}</h2>
+      @for (x of b.entries; track x.id) {
+        @if (x.date.startsWith(month())) {
+          <div class="service">
+            <strong>{{ x.label }} · {{ money(x.amount * 100) }}</strong>
+            <p>{{ x.date }} · {{ x.account }} · {{ t(x.kind) }}</p>
+            @if (!x.paid) {
+              <button class="btn" (click)="save('pay', { id: x.id })">{{ t("Marcar pago") }}</button>
+            }
+          </div>
+        }
+      }
+    </section>
+  </div>
+}

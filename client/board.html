@@ -1,0 +1,105 @@
+@if (!mini) {
+  <div class="topline flex">
+    <h1>{{ t("Quadro da família") }}</h1>
+    <div class="sp"></div>
+    <button class="btn voice" (click)="s.modal.set('voice')">
+      <ic name="Mic" />{{ t("Adicionar por voz") }}</button
+    ><button class="btn" (click)="s.modal.set('task')"><ic name="Plus" />{{ t("Nova tarefa") }}</button>
+  </div>
+  <div class="filters flex">
+    <div class="tabs flex">
+      @for (
+        r of [
+          ["today", "Hoje"],
+          ["week", "Semana"],
+          ["all", "Todas"],
+        ];
+        track r[0]
+      ) {
+        <div role="presentation" [class.on]="range() === r[0]">
+          <button (click)="range.set(r[0])">{{ t(r[1]) }}</button>
+        </div>
+      }
+    </div>
+    <label class="filter flex"
+      ><ic name="UsersRound" /><select
+        [attr.aria-label]="t('Pessoa')"
+        [ngModel]="person()"
+        (ngModelChange)="person.set($event)"
+      >
+        <option value="">{{ t("Toda a família") }}</option>
+        @for (p of s.h.people; track p.name) {
+          <option>{{ p.name }}</option>
+        }
+      </select></label
+    >
+    <label class="filter flex"
+      ><ic name="SlidersHorizontal" /><select
+        [attr.aria-label]="t('Cômodo')"
+        [ngModel]="room()"
+        (ngModelChange)="room.set($event)"
+      >
+        <option value="">{{ t("Cômodos") }}</option>
+        @for (name of rooms(); track name) {
+          <option>{{ name }}</option>
+        }
+      </select></label
+    >
+    <div class="sp"></div>
+    <ic name="CircleCheck" />{{ cards("done").length }} / {{ shown().length }} {{ t("concluídas") }}
+  </div>
+}
+<div class="kanban" cdkDropListGroup>
+  @for (col of lane; track col[0]) {
+    <section
+      class="lane"
+      [style.--c]="col[3]"
+      cdkDropList
+      [cdkDropListSortingDisabled]="true"
+      (cdkDropListDropped)="move($event.item.data, col[0])"
+    >
+      <h2>
+        <ic [name]="col[2]" />{{ t(col[1]) }}<b>{{ cards(col[0]).length }}</b>
+        <div class="sp"></div>
+        <button [attr.aria-label]="t('Quadro')" (click)="s.go('board')">
+          <ic [name]="mini ? 'ChevronRight' : 'Columns3'" />
+        </button>
+      </h2>
+      @for (task of cards(col[0]).slice(0, mini ? 2 : undefined); track task.id) {
+        <button
+          class="ticket"
+          cdkDrag
+          [cdkDragData]="task"
+          [cdkDragStartDelay]="{ touch: 220, mouse: 0 }"
+          (click)="s.modal.set('detail:' + task.id)"
+        >
+          @if (!mini) {
+            <div class="meta flex">
+              <ic [name]="task.equipmentId ? 'AirVent' : 'House'" [size]="18" />{{ task.room }}
+              <div class="sp"></div>
+              <span class="xp">{{ task.xp }} XP</span><ic name="Ellipsis" />
+            </div>
+          }
+          <h3 [class.hot]="task.priority === 'high' || task.blocked">{{ task.title }}</h3>
+          <div class="foot flex">
+            <b
+              class="av"
+              [class.avF]="task.owner === s.h.people[0].name"
+              [class.avA]="task.owner === s.h.people[1]?.name"
+              [class.avL]="task.owner === s.h.people[2]?.name"
+              >{{ task.owner[0] || "+" }}</b><span class="cut">{{ task.owner || t("Livre") }}</span>
+            <div class="sp"></div>
+            <div class="due flex" [class.hot]="task.due < s.h.now && task.status !== 'done'">
+              <ic [name]="task.status === 'done' ? 'CircleCheck' : 'Clock3'" [size]="17" />{{ clock(task) }}
+            </div>
+          </div>
+        </button>
+      }
+      @if (col[0] === "doing" || (!cards(col[0]).length && col[0] === "todo")) {
+        <button class="ghost flex" (click)="s.modal.set('task')">
+          <ic name="Plus" [size]="19" />{{ t("Adicionar tarefa") }}
+        </button>
+      }
+    </section>
+  }
+</div>

@@ -1,0 +1,98 @@
+<div class="topline flex">
+  <h1>{{ t("Configurações") }}</h1>
+  <div class="sp"></div>
+  @if (s.h.settings.finance) {
+    <button class="btn voice" (click)="s.go('finance')">{{ t("Finanças") }}</button>
+  }
+  <button class="btn" (click)="s.go('home')">{{ t("Bloquear") }}</button>
+</div>
+<div class="gridcards">
+  <section class="panel">
+    <h2>{{ t("Minha casa") }}</h2>
+    <p>
+      Backup · Local {{ s.privateHome()?.backup?.local || "—" }}<br />Google Drive ·
+      {{ s.privateHome()?.backup?.drive || "—" }}
+    </p>
+    <label>{{ t("Nome") }}<input [(ngModel)]="prefs.name" /></label>
+    <div class="fields">
+      <label>{{ t("Família") }}<input [(ngModel)]="prefs.nickname" /></label
+      ><label
+        >{{ t("Ícone")
+        }}<select [(ngModel)]="prefs.logo">
+          <option>House</option>
+          <option>Heart</option>
+          <option>Star</option>
+        </select></label
+      >
+    </div>
+    <label>{{ t("Fuso horário") }}<input [(ngModel)]="prefs.zone" /></label>
+    <label class="flex"><input type="checkbox" [(ngModel)]="prefs.rotation" />{{ t("Rodízio") }}</label>
+    <label class="flex"><input type="checkbox" [(ngModel)]="prefs.approval" />{{ t("Revisão") }}</label>
+    <label class="flex"><input type="checkbox" [(ngModel)]="prefs.finance" />{{ t("Finanças") }}</label>
+    <div class="fields">
+      <label>{{ t("Meta") }}<input type="number" [(ngModel)]="prefs.goal" /></label
+      ><label>{{ t("Recompensa") }}<input [(ngModel)]="prefs.reward" /></label>
+    </div>
+    <label>{{ t("Palavra de ativação") }}<input [(ngModel)]="prefs.wake" /></label>
+    <div class="fields">
+      <label>{{ t("Escurecer às") }}<input type="number" [(ngModel)]="prefs.dim" /></label
+      ><label>{{ t("Apagar às") }}<input type="number" [(ngModel)]="prefs.blank" /></label
+      ><label>{{ t("Acordar às") }}<input type="number" [(ngModel)]="prefs.rise" /></label>
+    </div>
+    <button class="btn voice" (click)="save('preferences', prefs)">{{ t("Salvar") }}</button>
+  </section>
+  <section class="panel">
+    <h2>{{ t("Perfis") }}</h2>
+    <div class="flex actions">
+      @for (p of s.h.people; track p.name) {
+        <button class="btn" (click)="edit(p)">{{ p.name }}</button>
+      }
+    </div>
+    <label>{{ t("Pessoa") }}<input [(ngModel)]="member.name" /></label>
+    <label
+      >{{ t("Idioma")
+      }}<select [(ngModel)]="member.locale">
+        <option value="pt-BR">Português</option>
+        <option value="en">English</option>
+      </select></label
+    >
+    <label class="flex"><input type="checkbox" [(ngModel)]="member.away" />{{ t("Ausente") }}</label>
+    <label class="flex"
+      ><input type="checkbox" [(ngModel)]="member.review" />{{ t("Revisar tarefas") }}</label
+    >
+    <button class="btn" (click)="save('member', member)">{{ t("Salvar perfil") }}</button>
+    <h3>{{ t("Administradores") }} · {{ s.privateHome()?.admins?.join(", ") }}</h3>
+    <label
+      >{{ t("Perfil com acesso total")
+      }}<select [(ngModel)]="pinName">
+        @for (p of s.h.people; track p.name) {
+          <option>{{ p.name }}</option>
+        }
+      </select></label
+    >
+    <label>PIN · 6–16<input type="password" [(ngModel)]="pin" /></label>
+    <button class="btn" [disabled]="pin.length < 6" (click)="save('pin', { name: pinName, pin })">
+      {{ t("Definir PIN") }}
+    </button>
+    @if (s.privateHome()?.admins?.includes(pinName) && pinName !== s.login?.name) {
+      <button class="btn" (click)="save('pin', { name: pinName, pin: '' })">
+        {{ t("Revogar acesso") }}
+      </button>
+    }
+  </section>
+  <section class="panel">
+    <h2>{{ t("Recompensas") }}</h2>
+    <p>{{ s.h.balance }} XP · {{ s.h.settings.reward }}</p>
+    <button class="btn" [disabled]="s.h.balance < s.h.settings.goal" (click)="save('reward', {})">
+      {{ t("Resgatar") }}
+    </button>
+    <h3>{{ t("Revisão") }}</h3>
+    @for (x of s.h.tasks; track x.id) {
+      @if (x.status === "review") {
+        <button class="btn" (click)="s.modal.set('detail:' + x.id)">
+          {{ x.title }}
+        </button>
+      }
+    }
+  </section>
+</div>

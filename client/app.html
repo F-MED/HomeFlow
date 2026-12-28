@@ -1,0 +1,328 @@
+@if (s.home(); as h) {
+  <div class="shell" [class]="mode()">
+    <header>
+      <button class="mark" (click)="s.go('home')">
+        <span class="logo"><ic [name]="h.settings.logo" [size]="24" /></span>{{ h.settings.name }}
+      </button>
+      <div class="sp"></div>
+      <div class="date">{{ heading() }}</div>
+      @if (s.disconnected() || s.pending()) {
+        <button class="hot flex" (click)="s.go('shop')"><ic name="WifiOff" />{{ s.pending() }}</button>
+      }
+      <button class="tool" [attr.aria-label]="t('Lembretes')" (click)="s.go('calendar')">
+        <ic name="Bell" />
+        @if (inbox().length) {
+          <sup>{{ inbox().length }}</sup>
+        }
+      </button>
+      @if (s.status().smart) {
+        <button class="tool" [attr.aria-label]="t('Dispositivos')" (click)="s.modal.set('devices')">
+          <ic name="Zap" />
+        </button>
+      }
+      <button class="tool" [attr.aria-label]="t('Configurações')" (click)="s.modal.set('login')">
+        <ic name="Settings" />
+      </button>
+      <button class="team flex" [attr.aria-label]="t('Perfis')" (click)="s.modal.set('people')">
+        @for (p of h.people.slice(0, 4); track p.name; let k = $index) {
+          <b
+            class="av"
+            [class.avF]="k === 0"
+            [class.avA]="k === 1"
+            [class.avL]="k === 2"
+            [class.selected]="p.name === s.member()"
+            >{{ p.name[0] }}</b
+          >
+        }
+      </button>
+    </header>
+    <div class="pages">
+      @switch (s.page()) {
+        @case ("home") {
+          <main class="overview">
+            <section class="card hero">
+              <p>
+                {{
+                  t(
+                    +h.now.slice(11, 13) < 12
+                      ? "Bom dia"
+                      : +h.now.slice(11, 13) < 18
+                        ? "Boa tarde"
+                        : "Boa noite"
+                  )
+                }}, {{ s.member() || h.settings.nickname }}!
+              </p>
+              <h1>{{ h.now.slice(11, 16) }}</h1>
+              <div class="actions flex">
+                <button class="btn voice" (click)="s.modal.set('voice')">
+                  <ic name="Mic" />{{ t("Adicionar por voz") }}</button
+                ><button class="btn" (click)="s.modal.set('task')">
+                  <ic name="Plus" />{{ t("Nova tarefa") }}
+                </button>
+              </div>
+            </section>
+            <button class="card goal" (click)="s.go('awards')">
+              <h2>
+                <ic name="Trophy" />{{ t("Meta da família") }}<span class="sp"></span
+                ><ic name="ChevronRight" />
+              </h2>
+              <div class="score flex">
+                <div class="ring" [style.--pc]="pct() + '%'">
+                  <div>{{ pct() }}%</div>
+                </div>
+                <div>
+                  <strong>{{ h.balance }} / {{ h.settings.goal }} pts</strong>
+                  <p>
+                    {{ remaining() ? remaining() + " " + t("pontos para") : t("Prêmio disponível") }}
+                    {{ h.settings.reward }}
+                  </p>
+                </div>
+              </div>
+            </button>
+          </main>
+          <div class="bundle">
+            <hf-board [mini]="true" />
+            <div class="shortcuts">
+              <button class="card" (click)="s.go('shop')">
+                <h2>
+                  <ic name="ShoppingBasket" />{{ t("Compras") }}<span class="sp"></span
+                  ><ic name="ChevronRight" />
+                </h2>
+                <h3>{{ active().length }} {{ t("na lista") }}</h3>
+                <p>{{ names() || t("Tudo em dia") }}</p>
+              </button>
+              <button class="card maint" (click)="s.go('care')">
+                <h2>
+                  <ic name="Wrench" />{{ t("Manutenção") }}<span class="sp"></span><ic name="ChevronRight" />
+                </h2>
+                <h3>{{ next()?.title || t("Cadastrar equipamento") }}</h3>
+                @if (next(); as n) {
+                  <p>{{ s.date(n.due, true) }}</p>
+                }
+              </button>
+            </div>
+          </div>
+        }
+        @case ("board") {
+          <hf-board />
+        }
+        @case ("shop") {
+          <div class="topline flex">
+            <h1>{{ t("Compras") }}</h1>
+            <div class="sp"></div>
+            <button class="btn" (click)="history.set(!history())">
+              {{ t(history() ? "Lista" : "Histórico") }}</button><button
+              class="btn voice"
+              (click)="s.modal.set('item')"
+            >
+              <ic name="Plus" />{{ t("Produto") }}
+            </button>
+          </div>
+          @if (s.disconnected() || s.pending()) {
+            <div class="flex spread">
+              <p>{{ t("Alterações pendentes") }} · {{ s.pending() }}</p>
+              <button class="btn" (click)="s.sync()">{{ t("Sincronizar") }}</button>
+              @if (s.pending()) {
+                <button class="btn" (click)="reset()">
+                  {{ t("Descartar") }}
+                </button>
+              }
+            </div>
+          }
+          <input
+            class="searchbox"
+            [placeholder]="t('Buscar por produto ou categoria')"
+            [ngModel]="filter()"
+            (ngModelChange)="filter.set($event)"
+          />
+          <div class="gridcards">
+            @for (p of h.items; track p.id) {
+              @if (
+                !!p.bought === history() &&
+                (p.name + p.brand + p.category).toLowerCase().includes(filter().toLowerCase())
+              ) {
+                <button class="panel flex" (click)="buy(p)">
+                  <ic [name]="p.bought ? 'CircleCheck' : 'Circle'" />
+                  <div class="sp">
+                    <h3>{{ p.name }} {{ p.brand }}</h3>
+                    <p>
+                      {{ p.category }} {{ p.bought ? s.date(p.bought) : "" }}
+                      {{ p.price ? "· " + p.price : "" }}
+                    </p>
+                  </div>
+                  {{ p.quantity }} {{ p.unit }}
+                </button>
+              }
+            }
+          </div>
+          @if (!active().length && !history()) {
+            <p class="empty">{{ t("Lista vazia") }}</p>
+          }
+        }
+        @case ("calendar") {
+          <div class="topline flex">
+            <h1>{{ t("Agenda") }}</h1>
+            <div class="sp"></div>
+            <button class="btn voice" (click)="s.modal.set('task')">
+              <ic name="Plus" />{{ t("Nova tarefa") }}
+            </button>
+          </div>
+          @for (x of agenda(); track x.id) {
+            <button class="panel flex" (click)="s.modal.set('detail:' + x.id)">
+              <ic [name]="x.status === 'inbox' ? 'Inbox' : x.every ? 'Repeat2' : 'CalendarClock'" />
+              <div class="sp">
+                <h3>{{ x.title }}</h3>
+                <p>
+                  {{ x.owner || t("Livre") }} · {{ x.room }}
+                  {{ x.status === "inbox" ? t("Caixa de entrada") : "" }}
+                </p>
+              </div>
+              <span [class.hot]="x.due < h.now"
+                >{{ x.start ? s.date(x.start, true) + " – " : "" }}{{ s.date(x.due, true) }}</span
+              >
+            </button>
+          } @empty {
+            <p class="empty">{{ t("Tudo em dia") }}</p>
+          }
+        }
+        @case ("care") {
+          <div class="topline flex">
+            <h1>{{ t("Manutenção") }}</h1>
+            <div class="sp"></div>
+            <button class="btn voice" (click)="s.modal.set('equipment')">
+              <ic name="Plus" />{{ t("Equipamento") }}
+            </button>
+          </div>
+          <div class="gridcards">
+            @for (e of h.equipment; track e.id) {
+              <section class="panel">
+                <h2><ic name="AirVent" />{{ e.name }}</h2>
+                <p>{{ e.model }} · {{ e.days }} {{ t("dias") }}</p>
+                <p>{{ e.instructions }}</p>
+                @for (x of service(e.id); track x.id) {
+                  <button class="service flex" (click)="s.modal.set('detail:' + x.id)">
+                    <ic [name]="x.closed ? 'CircleCheck' : 'CalendarClock'" /><span
+                      >{{ e.service }} · {{ s.date(x.closed || x.due, true) }}
+                      {{ x.status === "skip" ? t("Pulada") : "" }}</span
+                    >
+                  </button>
+                }
+              </section>
+            } @empty {
+              <p class="empty">{{ t("Cadastrar equipamento") }}</p>
+            }
+          </div>
+        }
+        @case ("awards") {
+          <div class="topline flex">
+            <h1>{{ t("Conquistas") }}</h1>
+          </div>
+          <section class="panel goal">
+            <h2><ic name="Trophy" />{{ h.settings.reward }} · {{ h.balance }} / {{ h.settings.goal }} XP</h2>
+            <div class="bar"><b [style.width.%]="pct()"></b></div>
+          </section>
+          <div class="gridcards">
+            @for (p of h.people; track p.name) {
+              <section class="panel">
+                <h2><ic name="Award" />{{ p.name }} · {{ xp(p.name) }} XP</h2>
+                <p>
+                  {{
+                    t(
+                      xp(p.name) >= 100
+                        ? "Estrela da casa"
+                        : xp(p.name) > 0
+                          ? "Primeiros passos"
+                          : "Vamos começar"
+                    )
+                  }}
+                </p>
+              </section>
+            }
+          </div>
+          @for (r of h.prizes; track r.at) {
+            <p class="panel">{{ s.date(r.at) }} · {{ r.name }} · {{ r.cost }} XP</p>
+          }
+        }
+        @case ("settings") {
+          <hf-settings />
+        }
+        @case ("finance") {
+          <hf-finance />
+        }
+      }
+    </div>
+    <nav>
+      @for (n of nav; track n[0]) {
+        <div [class.n0]="s.page() === n[0]">
+          <button class="flex" (click)="s.go(n[0])"><ic [name]="n[1]" />{{ t(n[2]) }}</button>
+        </div>
+      }
+    </nav>
+    @if (mode() === "blank") {
+      <button class="curtain" aria-label="Wake" (click)="wake()"></button>
+    }
+  </div>
+  <hf-voice />
+} @else {
+  <div class="startup">
+    <h1>HomeFlow</h1>
+    @if (s.disconnected()) {
+      <button class="btn" (click)="s.start()">{{ t("Sincronizar") }}</button>
+    }
+  </div>
+}
+@if (s.modal() && s.modal() !== "voice") {
+  <div class="overlay">
+    <section role="dialog" aria-modal="true" class="sheet">
+      <div class="close">
+        <button class="tool" aria-label="Fechar" (click)="s.close()"><ic name="X" /></button>
+      </div>
+      @switch (s.modal()) {
+        @case ("people") {
+          <h2>{{ t("Perfis") }}</h2>
+          @for (p of s.h.people; track p.name) {
+            <button class="panel flex" (click)="s.choose(p.name, p.locale)">
+              <b class="av avF">{{ p.name[0] }}</b>{{ p.name }} <small>{{ p.locale }}</small>
+            </button>
+          }
+          <button class="btn" (click)="s.choose('', s.locale())">{{ t("Toda a família") }}</button>
+          <div class="actions flex">
+            <button class="btn" (click)="s.choose(s.member(), 'pt-BR')">Português</button
+            ><button class="btn" (click)="s.choose(s.member(), 'en')">English</button>
+          </div>
+          <p>{{ t("Última sincronização") }} · {{ s.last() ? s.date(lastIso(), true) : "—" }}</p>
+        }
+        @case ("pair") {
+          <h2>{{ t("Conectar à casa") }}</h2>
+          <form (submit)="$event.preventDefault(); unlock(key.value, '', '')">
+            <label>{{ t("Chave de acesso") }}<input required type="password" #key /></label
+            ><button class="btn voice">{{ t("Conectar") }}</button>
+          </form>
+        }
+        @case ("login") {
+          <h2>{{ t("Configurações") }}</h2>
+          <form (submit)="$event.preventDefault(); unlock('', member.value, pin.value)">
+            <label
+              >{{ t("Pessoa")
+              }}<select #member>
+                @for (p of s.h.people; track p.name) {
+                  <option>{{ p.name }}</option>
+                }
+              </select></label
+            ><label>PIN<input required #pin type="password" inputmode="numeric" /></label>
+            @if (s.status().demo) {
+              <p>Demo · Fábio · 123456</p>
+            }
+            <button class="btn voice">{{ t("Entrar") }}</button>
+          </form>
+        }
+        @default {
+          <hf-editor />
+        }
+      }
+    </section>
+  </div>
+}
+@if (s.message()) {
+  <div role="alert" class="notice">{{ s.message() }}</div>
+}
