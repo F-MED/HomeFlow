@@ -86,7 +86,7 @@ jobs:
           docker compose exec -T backups test -s /status/local
           docker compose exec -T db createdb -U homeflow recovery
           docker compose exec -T backups restic -r /backup/repo dump latest /scratch/household.dump | docker compose exec -T db pg_restore -U homeflow -d recovery --exit-on-error
-          docker compose exec -T db psql -U homeflow -d recovery -Atc "select state::text from homes" | grep -F "Test restore"
+          docker compose exec -T db psql -U homeflow -d recovery -v ON_ERROR_STOP=1 -At < tools/recovery.sql | grep -Fx t
         shell: bash
       - if: failure()
         run: docker compose logs --tail 70 app gateway backups

@@ -1,5 +1,7 @@
 """Live HTTP and restart checks on the isolated Actions project."""
+import base64
 import json
+import uuid
 import os
 import subprocess
 import time
@@ -40,9 +42,25 @@ try:
 except HTTPError as error:
     assert error.code == 404
 pair()
-call("/api/change", {"change": {"request": "09cb5998-4843-4814-8d49-b7a4e76fafbd",
-     "revision": 0, "action": "task",
-     "data": {"title": "Test restore", "due": "2027-06-01T17:00", "owner": "Admin"}}})
+
+
+def change(action, data):
+    rev = json.loads(call("/api/home"))["revision"]
+    call("/api/change", {"change": {"request": str(uuid.uuid4()), "revision": rev,
+                                   "action": action, "data": data}})
+
+
+# A synthetic one-pixel PNG exercises binary storage separately from the board.
+pixel = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
+upload = Request("http://127.0.0.1:5080/api/photo", pixel,
+                 {"X-HomeFlow": "1", "Content-Type": "image/png"})
+with client.open(upload, timeout=5) as response:
+    photo = json.load(response)["id"]
+change("task", {"title": "Test restore", "due": "2027-06-01T17:00", "owner": "Admin", "photo": photo})
+item = str(uuid.uuid4())
+change("item", {"id": item, "name": "Oats", "quantity": 2, "unit": "kg", "category": "Food"})
+change("purchase", {"id": item, "bought": True})
+change("equipment", {"name": "AC", "service": "Filter", "due": "2027-06-10T10:15", "days": 90})
 subprocess.run(["docker", "compose", "restart", "app"], check=True)
 ready()
 pair()

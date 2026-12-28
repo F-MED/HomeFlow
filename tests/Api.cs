@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Npgsql;
 namespace HomeFlow.Tests;
 
+[Collection("Postgres")]
 public class Api
 {
     [Fact]

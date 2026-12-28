@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using System.Net;
 namespace HomeFlow.Tests;
 
+[Collection("Postgres")]
 public class Cluster : IChat
 {
     int attempts;
