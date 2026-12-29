@@ -32,7 +32,7 @@
     "@playwright/test": "1.66.1",
     "@tailwindcss/cli": "^4.1.0",
     "@types/node": "24.19.5",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "esbuild": "latest",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "29.1.1",
