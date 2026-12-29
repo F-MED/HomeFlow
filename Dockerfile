@@ -14,7 +14,7 @@ COPY src src
 COPY --from=web /app/src/Host/wwwroot src/Host/wwwroot
 RUN dotnet restore src/Host --locked-mode && dotnet publish src/Host -c Release --no-restore -o /out
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /out .
 USER $APP_UID
